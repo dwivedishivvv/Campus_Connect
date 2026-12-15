@@ -62,6 +62,13 @@
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+    trend: '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'
   };
   const icon = (name, size = 20) =>
@@ -87,6 +94,7 @@
           localStorage.removeItem(SESSION_KEY);
           return null;
         }
+        if (!s.id) s.id = payload.sub;
         return s;
       } catch {
         return null;
@@ -96,6 +104,7 @@
       const payload = decode(token) || {};
       localStorage.setItem(SESSION_KEY, JSON.stringify({
         token,
+        id: payload.sub,
         role: payload.role,
         name: payload.name || user?.businessName || user?.institutionName || 'My account',
         contactName: user?.contactName || ''
@@ -221,12 +230,94 @@
   /* ---------- Header & footer ---------- */
   const NAV = [
     { href: 'index.html', label: 'Home' },
+    { href: 'explore.html', label: 'Explore' },
     { href: 'features.html', label: 'How it works' },
     { href: 'about.html', label: 'About' },
     { href: 'contact.html', label: 'Contact' }
   ];
 
-  const brand = () => `<a class="brand" href="index.html" aria-label="CampusConnect home"><span class="brand-mark">CC</span><span>Campus<em>Connect</em></span></a>`;
+  const brand = () =>
+    '<a class="brand" href="index.html" aria-label="CampusConnect home"><img src="/img/logo.svg" alt="" width="36" height="36"><span class="brand-word">Campus<em>Connect</em></span></a>';
+
+  /* ---------- Notifications (bell) ---------- */
+  const NOTIF_STYLE = {
+    offer_received: ['info', 'inbox'],
+    offer_accepted: ['good', 'check'],
+    offer_rejected: ['bad', 'x'],
+    offer_reopened: ['info', 'clock'],
+    offer_withdrawn: ['bad', 'x']
+  };
+
+  const mountNotifications = () => {
+    const bell = document.querySelector('[data-bell]');
+    const panel = document.querySelector('[data-bell-panel]');
+    if (!bell || !panel) return;
+    let items = [];
+
+    const paint = (unread) => {
+      const badge = bell.querySelector('.bell-badge');
+      badge.hidden = !unread;
+      badge.textContent = unread > 9 ? '9+' : unread;
+      bell.setAttribute('aria-label', unread ? 'Notifications, ' + unread + ' unread' : 'Notifications');
+      panel.querySelector('.notif-list').innerHTML = items.length
+        ? items.map((n) => {
+            const [tone, ic] = NOTIF_STYLE[n.type] || ['info', 'inbox'];
+            return '<a class="notif ' + (n.read ? '' : 'unread') + '" href="' + esc(n.link || '#') + '" data-notif="' + n._id + '">' +
+              '<span class="notif-icon ' + tone + '">' + icon(ic, 16) + '</span>' +
+              '<span class="notif-body"><span class="notif-title">' + esc(n.title) + '</span>' +
+              (n.message ? '<span class="notif-msg" style="display:block">' + esc(n.message) + '</span>' : '') +
+              '<span class="notif-time" style="display:block">' + esc(relative(n.createdAt)) + '</span></span></a>';
+          }).join('')
+        : '<div class="notif-empty">' + icon('inbox', 28).replace('<svg', '<svg style="margin:0 auto .6rem;color:var(--ink-400)"') + "You're all caught up.<br>New activity will appear here.</div>";
+    };
+
+    const load = async () => {
+      try {
+        const data = await api('/api/notifications');
+        items = data.notifications;
+        paint(data.unread);
+      } catch { /* ignore */ }
+    };
+
+    bell.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeMenus(panel);
+      panel.hidden = !panel.hidden;
+      bell.setAttribute('aria-expanded', String(!panel.hidden));
+      if (!panel.hidden) load();
+    });
+    panel.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (e.target.closest('[data-read-all]')) {
+        await api('/api/notifications/read-all', { method: 'PATCH' }).catch(() => {});
+        items.forEach((n) => { n.read = true; });
+        paint(0);
+        return;
+      }
+      const a = e.target.closest('[data-notif]');
+      if (a) {
+        api('/api/notifications/' + a.dataset.notif + '/read', { method: 'PATCH' }).catch(() => {});
+        const target = a.getAttribute('href');
+        if (target && target.split('#')[0] === location.pathname.split('/').pop()) {
+          e.preventDefault();
+          location.hash = target.split('#')[1] || '';
+          panel.hidden = true;
+          window.dispatchEvent(new Event('cc:refresh'));
+          load();
+        }
+      }
+    });
+    load();
+    setInterval(load, 30000);
+    window.addEventListener('cc:refresh', load);
+  };
+
+  const closeMenus = (except) => {
+    document.querySelectorAll('.dropdown').forEach((d) => { if (d !== except) d.hidden = true; });
+    document.querySelectorAll('[aria-expanded][data-bell], [aria-expanded][data-account]').forEach((b) => {
+      if (!except || b.nextElementSibling !== except) b.setAttribute('aria-expanded', 'false');
+    });
+  };
 
   const renderHeader = () => {
     const mount = document.getElementById('site-header');
@@ -236,30 +327,40 @@
     const role = s ? ROLE[s.role] : null;
 
     const links = NAV.map((n) =>
-      `<a class="nav-link" href="${n.href}" ${page === n.href ? 'aria-current="page"' : ''}>${n.label}</a>`).join('');
+      '<a class="nav-link" href="' + n.href + '" ' + (page === n.href ? 'aria-current="page"' : '') + '>' + n.label + '</a>').join('');
 
     const actions = s && role
-      ? `<a class="btn btn-primary btn-sm" href="${role.dashboard}">Dashboard</a>
-         <div class="nav-user" title="Signed in as ${esc(s.name)}">
-           <span class="avatar">${esc(initials(s.name))}</span>
-           <span class="nav-user-text"><strong>${esc(s.name)}</strong><small>${role.label} account</small></span>
-         </div>
-         <button type="button" class="btn btn-ghost btn-sm" data-signout>Sign out</button>`
-      : `<a class="btn btn-ghost btn-sm" href="signin.html">Sign in</a>
-         <a class="btn btn-primary btn-sm" href="signup.html">Get started</a>`;
+      ? '<a class="btn btn-primary btn-sm" href="' + role.dashboard + '">Dashboard</a>' +
+        '<div class="menu-wrap">' +
+          '<button type="button" class="bell" data-bell aria-haspopup="true" aria-expanded="false" aria-label="Notifications">' + icon('bell', 19) + '<span class="bell-badge" hidden>0</span></button>' +
+          '<div class="dropdown" data-bell-panel hidden>' +
+            '<div class="dropdown-head"><strong>Notifications</strong><button type="button" class="link-btn" data-read-all>Mark all as read</button></div>' +
+            '<div class="notif-list"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="menu-wrap">' +
+          '<button type="button" class="nav-user" data-account aria-haspopup="true" aria-expanded="false" title="Signed in as ' + esc(s.name) + '">' +
+            '<span class="avatar">' + esc(initials(s.name)) + '</span>' +
+            '<span class="nav-user-text"><strong>' + esc(s.name) + '</strong><small>' + role.label + ' account</small></span>' +
+            icon('chevron', 16) +
+          '</button>' +
+          '<div class="dropdown sm" hidden><ul class="menu-list">' +
+            '<li><a href="' + role.dashboard + '">' + icon('chart', 17) + ' Dashboard</a></li>' +
+            '<li><a href="' + role.dashboard + '#settings">' + icon('settings', 17) + ' Profile &amp; settings</a></li>' +
+            (s.role === 'institution' ? '<li><a href="college.html?id=' + esc(s.id || '') + '" data-public-page>' + icon('globe', 17) + ' View public page</a></li>' : '') +
+            '<li class="menu-sep"></li>' +
+            '<li><button type="button" class="danger" data-signout>' + icon('logout', 17) + ' Sign out</button></li>' +
+          '</ul></div>' +
+        '</div>'
+      : '<a class="btn btn-ghost btn-sm" href="signin.html">Sign in</a>' +
+        '<a class="btn btn-primary btn-sm" href="signup.html">Get started</a>';
 
-    mount.outerHTML = `
-      <a class="skip-link" href="#main">Skip to content</a>
-      <header class="site-header">
-        <div class="container">
-          ${brand()}
-          <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav">${icon('menu', 22)}</button>
-          <nav class="nav" id="site-nav" aria-label="Main">
-            ${links}
-            <div class="nav-actions">${actions}</div>
-          </nav>
-        </div>
-      </header>`;
+    mount.outerHTML =
+      '<a class="skip-link" href="#main">Skip to content</a>' +
+      '<header class="site-header"><div class="container">' + brand() +
+        '<button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="site-nav">' + icon('menu', 22) + '</button>' +
+        '<nav class="nav" id="site-nav" aria-label="Main">' + links + '<div class="nav-actions">' + actions + '</div></nav>' +
+      '</div></header>';
 
     const toggle = document.querySelector('.nav-toggle');
     const nav = document.getElementById('site-nav');
@@ -267,7 +368,47 @@
       const open = nav.classList.toggle('is-open');
       toggle.setAttribute('aria-expanded', String(open));
     });
-    document.querySelector('[data-signout]')?.addEventListener('click', signOut);
+
+    const account = document.querySelector('[data-account]');
+    account?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const menu = account.nextElementSibling;
+      closeMenus(menu);
+      menu.hidden = !menu.hidden;
+      account.setAttribute('aria-expanded', String(!menu.hidden));
+    });
+    document.addEventListener('click', () => closeMenus());
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+    document.querySelectorAll('[data-signout]').forEach((b) => b.addEventListener('click', signOut));
+    document.querySelectorAll('.menu-list a').forEach((a) => a.addEventListener('click', () => {
+      // Same-page hash links (e.g. #settings) should switch the dashboard tab.
+      if (a.getAttribute('href').split('#')[0] === page) setTimeout(() => window.dispatchEvent(new Event('hashchange')), 0);
+    }));
+    if (s) mountNotifications();
+  };
+
+  /* ---------- Scroll reveal & count-up ---------- */
+  const reveal = () => {
+    const els = document.querySelectorAll('[data-reveal]');
+    if (!('IntersectionObserver' in window)) { els.forEach((el) => el.classList.add('is-visible')); return; }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) { en.target.classList.add('is-visible'); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.12 });
+    els.forEach((el) => io.observe(el));
+  };
+
+  const countUp = (el, to, format = (n) => Math.round(n).toLocaleString('en-IN')) => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = format(to); return; }
+    const start = performance.now();
+    const dur = 900;
+    const step = (t) => {
+      const p = Math.min(1, (t - start) / dur);
+      el.textContent = format(to * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   };
 
   const renderFooter = () => {
@@ -284,6 +425,7 @@
             <div>
               <h4>Platform</h4>
               <ul>
+                <li><a href="explore.html">Explore opportunities</a></li>
                 <li><a href="features.html">How it works</a></li>
                 <li><a href="signup.html?role=college">Register a college</a></li>
                 <li><a href="signup.html?role=sponsor">Become a sponsor</a></li>
@@ -316,10 +458,11 @@
   document.addEventListener('DOMContentLoaded', () => {
     renderHeader();
     renderFooter();
+    reveal();
   });
 
   window.CC = {
     esc, money, date, relative, cap, initials, icon, TIERS, tierBadge, STATUS, statusBadge,
-    session, ROLE, signOut, api, requireRole, toast, confirmDialog, setBusy, showAlert, formData
+    session, ROLE, signOut, api, requireRole, toast, confirmDialog, setBusy, showAlert, formData, brand, reveal, countUp
   };
 })();

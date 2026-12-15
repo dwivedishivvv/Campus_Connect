@@ -5,6 +5,7 @@ const auth = require('../middleware/auth');
 const wrap = require('../middleware/asyncHandler');
 const { makeAccountHandlers } = require('../utils/accounts');
 const { acceptedCounts, isExpired } = require('../utils/slots');
+const { notify } = require('../utils/notify');
 const { PHASES, clean, toNumber, isObjectId, httpError } = require('../utils/validate');
 
 const router = Router();
@@ -13,12 +14,14 @@ const account = makeAccountHandlers({
   role: 'institution',
   nameField: 'institutionName',
   label: 'college',
-  extraFields: ['city', 'eventName']
+  extraFields: ['city', 'eventName', 'website']
 });
 
 router.post('/signup', wrap(account.signup));
 router.post('/signin', wrap(account.signin));
 router.get('/me', auth('institution'), wrap(account.me));
+router.patch('/me', auth('institution'), wrap(account.updateProfile));
+router.post('/password', auth('institution'), wrap(account.changePassword));
 
 const PHASE_ORDER = Object.fromEntries(PHASES.map((p, i) => [p, i]));
 
@@ -115,8 +118,23 @@ router.patch('/quotes/:id/status', auth('institution'), wrap(async (req, res) =>
     }
   }
 
+  const previous = quote.status;
   quote.status = status;
   await quote.save();
+
+  if (previous !== status) {
+    const institution = await Institution.findById(req.user.sub).select('institutionName');
+    const name = institution?.institutionName || 'A college';
+    const tier = quote.tierPhase.charAt(0).toUpperCase() + quote.tierPhase.slice(1);
+    const amount = '₹' + quote.vendorAmount.toLocaleString('en-IN');
+    const msg = {
+      accepted: { type: 'offer_accepted', title: `${name} accepted your offer`, message: `Your ${amount} offer for the ${tier} tier was accepted. Their contact details are now visible in My offers.` },
+      rejected: { type: 'offer_rejected', title: `${name} declined your offer`, message: `Your ${amount} offer for the ${tier} tier was declined. You can browse other opportunities.` },
+      pending: { type: 'offer_reopened', title: `${name} is reconsidering your offer`, message: `Your ${amount} offer for the ${tier} tier is awaiting a decision again.` }
+    }[status];
+    notify({ recipient: quote.vendor, recipientRole: 'vendor', link: 'sponsor-dashboard.html#offers', ...msg });
+  }
+
   res.json({ quote });
 }));
 

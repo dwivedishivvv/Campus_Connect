@@ -21,6 +21,8 @@ const institutionSchema = new Schema(
     phone: { type: String, trim: true },
     city: { type: String, trim: true, maxlength: 80 },
     eventName: { type: String, trim: true, maxlength: 150 },
+    about: { type: String, trim: true, maxlength: 1000 },
+    website: { type: String, trim: true, maxlength: 200 },
     tiers: { type: [tierSchema], default: [] }
   },
   { timestamps: true }

@@ -17,7 +17,12 @@ document.addEventListener('DOMContentLoaded', () => {
     history.replaceState(null, '', `#${name}`);
   };
   document.querySelectorAll('[data-tab]').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
-  showTab(location.hash === '#offers' ? 'offers' : 'browse');
+  const TABS = ['browse', 'offers', 'settings'];
+  const fromHash = () => { const h = location.hash.slice(1); showTab(TABS.includes(h) ? h : 'browse'); };
+  fromHash();
+  window.addEventListener('hashchange', fromHash);
+  window.addEventListener('cc:refresh', () => load());
+  CCSettings.init({ base: '/api/vendors', onSaved: (u) => { $('#dash-title').textContent = `Welcome, ${u.businessName}`; renderMeta(u); } });
 
   if (new URLSearchParams(location.search).get('welcome')) {
     $('#welcome').hidden = false;
@@ -26,13 +31,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---------- Header ---------- */
   $('#dash-title').textContent = `Welcome, ${session.name}`;
-  CC.api('/api/vendors/me').then(({ user }) => {
+  const renderMeta = (user) => {
     const bits = [];
     if (user.industry) bits.push(`<span>${icon('briefcase', 15)} ${esc(user.industry)}</span>`);
     bits.push(`<span>${icon('user', 15)} ${esc(user.contactName)}</span>`);
     if (user.companyUrl) bits.push(`<span>${icon('globe', 15)} ${esc(user.companyUrl.replace(/^https?:\/\//, ''))}</span>`);
     $('#dash-meta').innerHTML = bits.join('');
-  }).catch(() => {});
+  };
+  CC.api('/api/vendors/me').then(({ user }) => renderMeta(user)).catch(() => {});
 
   const emptyState = (iconName, title, text, action = '') =>
     `<div class="empty"><div class="icon-tile">${icon(iconName, 24)}</div><h3>${esc(title)}</h3><p>${esc(text)}</p>${action}</div>`;
@@ -262,6 +268,48 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  /* ---------- Analytics ---------- */
+  const renderCharts = () => {
+    const { columnChart, barChart, weekly, TIER_COLORS, compactInr } = CCCharts;
+    columnChart($('#chart-weekly'), weekly(state.quotes), {
+      label: 'Offers sent per week, last 8 weeks',
+      format: (v) => String(Math.round(v)),
+      integer: true,
+      emptyText: 'Send your first offer to start tracking activity.',
+      tableHeaders: ['Week starting', 'Offers sent'],
+      tip: (d) => `<b>${d.value} offer${d.value === 1 ? '' : 's'}</b>Week of ${esc(d.label)}`
+    });
+    barChart($('#chart-tiers'), ['platinum', 'gold', 'silver'].map((p) => {
+      const acc = state.quotes.filter((q) => q.status === 'accepted' && q.tierPhase === p);
+      return { label: TIERS[p].label, value: acc.reduce((s, q) => s + q.vendorAmount, 0), color: TIER_COLORS[p], sub: `${acc.length} deal${acc.length === 1 ? '' : 's'}` };
+    }), {
+      label: 'Committed amount by tier',
+      format: compactInr,
+      emptyText: 'Accepted offers will show here.',
+      tableHeaders: ['Tier', 'Committed'],
+      tip: (d) => `<b>${money(d.value)}</b>${esc(d.label)} · ${esc(d.sub)}`
+    });
+  };
+
+  /* Open the offer form when arriving from a public college page: ?offer=<collegeId>:<tier> */
+  let deepLinkDone = false;
+  const openDeepLink = () => {
+    if (deepLinkDone) return;
+    deepLinkDone = true;
+    const p = new URLSearchParams(location.search).get('offer') || sessionStorage.getItem('cc_pending_offer');
+    sessionStorage.removeItem('cc_pending_offer');
+    if (!p) return;
+    history.replaceState(null, '', location.pathname + location.hash);
+    const [id, phase] = p.split(':');
+    const inst = state.institutions.find((i) => i._id === id);
+    const tier = inst?.tiers.find((t) => t.phase === phase);
+    if (!tier) return CC.toast('That tier is no longer open for offers.', 'info');
+    if (tier.myQuoteStatus) return CC.toast('You already have an offer for this tier. See My offers.', 'info');
+    if (tier.isFull) return CC.toast('That tier is fully booked.', 'info');
+    showTab('browse');
+    openOffer(id, phase);
+  };
+
   /* ---------- Load ---------- */
   async function load() {
     try {
@@ -271,6 +319,8 @@ document.addEventListener('DOMContentLoaded', () => {
       renderKpis();
       renderBrowse();
       renderOffers();
+      renderCharts();
+      openDeepLink();
     } catch (err) {
       CC.toast(err.message, 'error');
     }

@@ -8,7 +8,8 @@ const vendorSchema = new Schema(
     password: { type: String, required: true, select: false },
     phone: { type: String, trim: true },
     companyUrl: { type: String, trim: true },
-    industry: { type: String, trim: true, maxlength: 80 }
+    industry: { type: String, trim: true, maxlength: 80 },
+    about: { type: String, trim: true, maxlength: 1000 }
   },
   { timestamps: true }
 );

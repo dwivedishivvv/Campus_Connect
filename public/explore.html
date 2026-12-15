@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <title>Explore sponsorship opportunities — CampusConnect</title>
+  <meta name="description" content="Browse college fests and events across India that are looking for sponsors. Compare Platinum, Gold and Silver packages.">
+</head>
+<body>
+  <div id="site-header"></div>
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <span class="eyebrow">Explore</span>
+        <h1>Open sponsorship opportunities</h1>
+        <p>College fests and events across India looking for sponsors right now. Compare packages, then sign in as a sponsor to make an offer.</p>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:2.5rem">
+      <div class="container">
+        <div class="toolbar">
+          <label class="sr-only" for="ex-search">Search</label>
+          <input class="input search" id="ex-search" type="search" placeholder="Search by college, event or keyword…">
+          <label class="sr-only" for="ex-city">City</label>
+          <select class="select" id="ex-city"><option value="">All cities</option></select>
+          <label class="sr-only" for="ex-tier">Tier</label>
+          <select class="select" id="ex-tier">
+            <option value="">All tiers</option>
+            <option value="platinum">Has Platinum tier</option>
+            <option value="gold">Has Gold tier</option>
+            <option value="silver">Has Silver tier</option>
+          </select>
+          <label class="sr-only" for="ex-budget">Budget</label>
+          <select class="select" id="ex-budget">
+            <option value="">Any budget</option>
+            <option value="50000">Packages up to ₹50,000</option>
+            <option value="150000">Packages up to ₹1,50,000</option>
+            <option value="500000">Packages up to ₹5,00,000</option>
+          </select>
+        </div>
+        <p class="small muted" id="ex-count" aria-live="polite"></p>
+        <div class="grid grid-3" id="ex-list">
+          <div class="skeleton" style="height:300px"></div><div class="skeleton" style="height:300px"></div><div class="skeleton" style="height:300px"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--white">
+      <div class="container">
+        <div class="cta-band">
+          <div><h2>Want your event listed here?</h2><p>Register your college and publish your sponsorship tiers for free.</p></div>
+          <div class="hero-actions">
+            <a class="btn btn-light btn-lg" href="signup.html?role=college">Register your college</a>
+            <a class="btn btn-outline-light btn-lg" href="signup.html?role=sponsor">Join as sponsor</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="site-footer"></div>
+  <script src="js/common.js"></script>
+  <script src="js/public.js"></script>
+  <script>CCPublic.explore();</script>
+</body>
+</html>

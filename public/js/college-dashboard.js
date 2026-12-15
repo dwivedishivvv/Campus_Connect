@@ -21,8 +21,14 @@ document.addEventListener('DOMContentLoaded', () => {
     showTab(b.dataset.gotoTab);
     if (b.hasAttribute('data-new-tier')) { resetTierForm(); $('#t-price').focus(); }
   }));
-  const initial = location.hash.slice(1);
-  showTab(['overview', 'tiers', 'offers'].includes(initial) ? initial : 'overview');
+  const TABS = ['overview', 'tiers', 'offers', 'settings'];
+  const fromHash = () => { const h = location.hash.slice(1); showTab(TABS.includes(h) ? h : 'overview'); };
+  fromHash();
+  window.addEventListener('hashchange', fromHash);
+  window.addEventListener('cc:refresh', () => load());
+
+  $('#public-link').href = `college.html?id=${encodeURIComponent(session.id)}`;
+  CCSettings.init({ base: '/api/institutions', onSaved: (u) => { $('#dash-title').textContent = `Welcome, ${u.institutionName}`; renderMeta(u); } });
 
   if (new URLSearchParams(location.search).get('welcome')) {
     $('#welcome').hidden = false;
@@ -31,13 +37,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---------- Header ---------- */
   $('#dash-title').textContent = `Welcome, ${session.name}`;
-  CC.api('/api/institutions/me').then(({ user }) => {
+  const renderMeta = (user) => {
     const bits = [];
     if (user.eventName) bits.push(`<span>${icon('calendar', 15)} ${esc(user.eventName)}</span>`);
     if (user.city) bits.push(`<span>${icon('pin', 15)} ${esc(user.city)}</span>`);
     bits.push(`<span>${icon('user', 15)} ${esc(user.contactName)}</span>`);
     $('#dash-meta').innerHTML = bits.join('');
-  }).catch(() => {});
+  };
+  CC.api('/api/institutions/me').then(({ user }) => renderMeta(user)).catch(() => {});
 
   /* ---------- Helpers ---------- */
   const tierFor = (phase) => state.tiers.find((t) => t.phase === phase);
@@ -319,7 +326,40 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   /* ---------- Load ---------- */
-  const renderAll = () => { renderKpis(); renderOverview(); renderTiers(); renderOffers(); phaseHint(); };
+  /* ---------- Analytics ---------- */
+  const renderCharts = () => {
+    const { columnChart, barChart, weekly, TIER_COLORS, compactInr } = CCCharts;
+    columnChart($('#chart-weekly'), weekly(state.quotes), {
+      label: 'Offers received per week, last 8 weeks',
+      format: (v) => String(Math.round(v)),
+      integer: true,
+      emptyText: 'No offers yet. This chart fills in as sponsors send offers.',
+      tableHeaders: ['Week starting', 'Offers'],
+      tip: (d) => `<b>${d.value} offer${d.value === 1 ? '' : 's'}</b>Week of ${CC.esc(d.label)}`
+    });
+    const byTier = ['platinum', 'gold', 'silver'].map((p) => {
+      const acc = state.quotes.filter((q) => q.status === 'accepted' && q.tierPhase === p);
+      return { label: TIERS[p].label, value: acc.reduce((s, q) => s + q.vendorAmount, 0), color: TIER_COLORS[p], sub: `${acc.length} sponsor${acc.length === 1 ? '' : 's'}` };
+    });
+    barChart($('#chart-tiers'), byTier, {
+      label: 'Confirmed sponsorship by tier',
+      format: compactInr,
+      emptyText: 'Accept an offer to see confirmed amounts here.',
+      tableHeaders: ['Tier', 'Confirmed'],
+      tip: (d) => `<b>${money(d.value)}</b>${CC.esc(d.label)} · ${CC.esc(d.sub)}`
+    });
+    const decided = state.quotes.filter((q) => q.status !== 'pending');
+    const accepted = decided.filter((q) => q.status === 'accepted').length;
+    const rate = decided.length ? Math.round((accepted / decided.length) * 100) : 0;
+    $('#accept-ring').style.setProperty('--p', rate);
+    $('#accept-ring').setAttribute('aria-label', `Acceptance rate ${rate}%`);
+    $('#accept-rate').textContent = decided.length ? `${rate}%` : '—';
+    $('#accept-sub').textContent = decided.length
+      ? `${accepted} accepted of ${decided.length} decided`
+      : 'No decisions yet';
+  };
+
+  const renderAll = () => { renderKpis(); renderOverview(); renderCharts(); renderTiers(); renderOffers(); phaseHint(); };
 
   async function load() {
     try {

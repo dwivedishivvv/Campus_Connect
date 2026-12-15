@@ -6,7 +6,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%234f46e5%22/%3E%3Ctext x=%2216%22 y=%2221%22 font-family=%22Arial%22 font-weight=%22700%22 font-size=%2213%22 fill=%22white%22 text-anchor=%22middle%22%3ECC%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="css/style.css">
   <title>College dashboard — CampusConnect</title>
   <meta name="robots" content="noindex">
@@ -23,15 +23,19 @@
             <h1 id="dash-title">Welcome</h1>
             <p id="dash-meta" class="meta-row"></p>
           </div>
+          <div class="hero-actions">
+          <a class="btn btn-secondary" id="public-link" href="#" target="_blank" rel="noopener">View public page</a>
           <button type="button" class="btn btn-primary" data-goto-tab="tiers" data-new-tier>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             Add sponsorship tier
           </button>
+          </div>
         </div>
         <div class="tabs" role="tablist" aria-label="Dashboard sections">
           <button class="tab" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true" data-tab="overview">Overview</button>
           <button class="tab" role="tab" id="tab-tiers" aria-controls="panel-tiers" aria-selected="false" data-tab="tiers">Sponsorship tiers <span class="count" data-count="tiers">0</span></button>
           <button class="tab" role="tab" id="tab-offers" aria-controls="panel-offers" aria-selected="false" data-tab="offers">Sponsor offers <span class="count" data-count="pending">0</span></button>
+          <button class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" data-tab="settings">Profile &amp; settings</button>
         </div>
       </div>
     </section>
@@ -44,14 +48,30 @@
 
         <!-- ============ KPIs (always visible) ============ -->
         <div class="kpis" aria-label="Key numbers">
-          <div class="kpi"><div class="kpi-label">Confirmed sponsorship</div><div class="kpi-value" data-kpi="raised">₹0</div><div class="kpi-sub">From accepted offers</div></div>
-          <div class="kpi"><div class="kpi-label">Offers awaiting decision</div><div class="kpi-value" data-kpi="pending">0</div><div class="kpi-sub" data-kpi="pendingValue">Worth ₹0</div></div>
-          <div class="kpi"><div class="kpi-label">Sponsor slots open</div><div class="kpi-value" data-kpi="slots">0</div><div class="kpi-sub" data-kpi="slotsSub">Across live tiers</div></div>
-          <div class="kpi"><div class="kpi-label">Live tiers</div><div class="kpi-value" data-kpi="tiers">0</div><div class="kpi-sub">Visible to sponsors</div></div>
+          <div class="kpi"><div class="kpi-label"><span class="kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10M7 9h10M14 20 7 13h3a4 4 0 0 0 0-9"/></svg></span>Confirmed sponsorship</div><div class="kpi-value" data-kpi="raised">₹0</div><div class="kpi-sub">From accepted offers</div></div>
+          <div class="kpi"><div class="kpi-label"><span class="kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/></svg></span>Offers awaiting decision</div><div class="kpi-value" data-kpi="pending">0</div><div class="kpi-sub" data-kpi="pendingValue">Worth ₹0</div></div>
+          <div class="kpi"><div class="kpi-label"><span class="kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg></span>Sponsor slots open</div><div class="kpi-value" data-kpi="slots">0</div><div class="kpi-sub" data-kpi="slotsSub">Across live tiers</div></div>
+          <div class="kpi"><div class="kpi-label"><span class="kpi-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Live tiers</div><div class="kpi-value" data-kpi="tiers">0</div><div class="kpi-sub">Visible to sponsors</div></div>
         </div>
 
         <!-- ============ OVERVIEW ============ -->
         <section class="tab-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+          <!-- Analytics -->
+          <div class="grid grid-charts">
+            <div class="card">
+              <div class="card-head"><div><h2>Offers received per week</h2><p>Number of new sponsor offers, last 8 weeks.</p></div></div>
+              <div id="chart-weekly"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><div><h2>Confirmed by tier</h2><p>Accepted sponsorship amount.</p></div></div>
+              <div id="chart-tiers"></div>
+            </div>
+            <div class="card center">
+              <div class="card-head" style="justify-content:center;text-align:center"><div><h2>Acceptance rate</h2><p>Of offers you have decided on.</p></div></div>
+              <div class="ring" id="accept-ring" role="img" aria-label="Acceptance rate"><div id="accept-rate">—</div></div>
+              <p class="small muted mb-0" id="accept-sub"></p>
+            </div>
+          </div>
           <div class="grid grid-overview" id="overview-grid">
             <div class="card">
               <div class="card-head">
@@ -124,6 +144,51 @@
           </div>
         </section>
 
+        <!-- ============ SETTINGS ============ -->
+        <section class="tab-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+          <div class="settings-grid">
+            <div class="card">
+              <div class="card-head"><div><h2>College profile</h2><p>Shown to sponsors on your public page and in their opportunity list.</p></div></div>
+              <div class="alert" id="profile-alert" role="alert" hidden></div>
+              <form class="form" id="profile-form" novalidate>
+                <div class="field">
+                  <label for="p-name">College / institution name<span class="req">*</span></label>
+                  <input class="input" id="p-name" name="institutionName" required maxlength="150">
+                </div>
+                <div class="form-grid">
+                  <div class="field"><label for="p-event">Event name<span class="optional">(optional)</span></label><input class="input" id="p-event" name="eventName" maxlength="150" placeholder="e.g. TechNova 2027"></div>
+                  <div class="field"><label for="p-city">City<span class="optional">(optional)</span></label><input class="input" id="p-city" name="city" maxlength="80"></div>
+                </div>
+                <div class="field">
+                  <label for="p-about">About your event<span class="optional">(recommended)</span></label>
+                  <textarea class="textarea" id="p-about" name="about" rows="4" maxlength="1000" placeholder="What is the event, how many students attend, what makes it special?"></textarea>
+                  <p class="hint">Shown on your public page. Footfall numbers and audience details help sponsors decide.</p>
+                </div>
+                <div class="field"><label for="p-web">Website<span class="optional">(optional)</span></label><input class="input" id="p-web" name="website" type="url" placeholder="https://"></div>
+                <div class="form-grid">
+                  <div class="field"><label for="p-contact">Coordinator name<span class="req">*</span></label><input class="input" id="p-contact" name="contactName" required maxlength="80"></div>
+                  <div class="field">
+                    <label for="p-phone">Mobile number<span class="optional">(optional)</span></label>
+                    <div class="input-group"><span class="addon">+91</span><input class="input" id="p-phone" name="phone" type="tel" inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}"></div>
+                  </div>
+                </div>
+                <div class="field"><label for="p-email">Sign-in email</label><input class="input" id="p-email" disabled><p class="hint">Contact support to change your sign-in email.</p></div>
+                <div class="form-actions"><button class="btn btn-primary" type="submit">Save profile</button></div>
+              </form>
+            </div>
+            <div class="card">
+              <div class="card-head"><div><h2>Change password</h2><p>Use at least 8 characters.</p></div></div>
+              <div class="alert" id="password-alert" role="alert" hidden></div>
+              <form class="form" id="password-form" novalidate>
+                <div class="field"><label for="pw-current">Current password<span class="req">*</span></label><input class="input" id="pw-current" name="currentPassword" type="password" autocomplete="current-password" required></div>
+                <div class="field"><label for="pw-new">New password<span class="req">*</span></label><input class="input" id="pw-new" name="newPassword" type="password" autocomplete="new-password" minlength="8" required></div>
+                <div class="field"><label for="pw-confirm">Confirm new password<span class="req">*</span></label><input class="input" id="pw-confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required></div>
+                <div class="form-actions"><button class="btn btn-secondary" type="submit">Update password</button></div>
+              </form>
+            </div>
+          </div>
+        </section>
+
         <!-- ============ OFFERS ============ -->
         <section class="tab-panel" id="panel-offers" role="tabpanel" aria-labelledby="tab-offers" hidden>
           <div class="toolbar">
@@ -143,6 +208,8 @@
   </main>
   <div id="site-footer"></div>
   <script src="js/common.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/settings.js"></script>
   <script src="js/college-dashboard.js"></script>
 </body>
 </html>

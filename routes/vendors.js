@@ -6,6 +6,7 @@ const auth = require('../middleware/auth');
 const wrap = require('../middleware/asyncHandler');
 const { makeAccountHandlers } = require('../utils/accounts');
 const { acceptedCounts, isExpired } = require('../utils/slots');
+const { notify } = require('../utils/notify');
 const { PHASES, clean, toNumber, isObjectId, httpError } = require('../utils/validate');
 
 const router = Router();
@@ -20,6 +21,8 @@ const account = makeAccountHandlers({
 router.post('/signup', wrap(account.signup));
 router.post('/signin', wrap(account.signin));
 router.get('/me', auth('vendor'), wrap(account.me));
+router.patch('/me', auth('vendor'), wrap(account.updateProfile));
+router.post('/password', auth('vendor'), wrap(account.changePassword));
 
 const PHASE_ORDER = Object.fromEntries(PHASES.map((p, i) => [p, i]));
 
@@ -94,6 +97,16 @@ router.post('/quotes', auth('vendor'), wrap(async (req, res) => {
     notes: notes || undefined
   });
 
+  const vendor = await Vendor.findById(req.user.sub).select('businessName');
+  notify({
+    recipient: institution._id,
+    recipientRole: 'institution',
+    type: 'offer_received',
+    title: `New ${tierPhase.charAt(0).toUpperCase() + tierPhase.slice(1)} offer from ${vendor?.businessName || 'a sponsor'}`,
+    message: `₹${vendorAmount.toLocaleString('en-IN')} offered against your asking price of ₹${tier.askingPrice.toLocaleString('en-IN')}.`,
+    link: 'college-dashboard.html#offers'
+  });
+
   res.status(201).json({ quote });
 }));
 
@@ -114,6 +127,15 @@ router.delete('/quotes/:id', auth('vendor'), wrap(async (req, res) => {
   if (quote.status !== 'pending') throw httpError(409, 'Only pending offers can be withdrawn.');
 
   await quote.deleteOne();
+  const vendor = await Vendor.findById(req.user.sub).select('businessName');
+  notify({
+    recipient: quote.institution,
+    recipientRole: 'institution',
+    type: 'offer_withdrawn',
+    title: `${vendor?.businessName || 'A sponsor'} withdrew their offer`,
+    message: `The ₹${quote.vendorAmount.toLocaleString('en-IN')} offer for your ${quote.tierPhase} tier was withdrawn.`,
+    link: 'college-dashboard.html#offers'
+  });
   res.json({ ok: true });
 }));
 

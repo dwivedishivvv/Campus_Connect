@@ -10,7 +10,7 @@ const makeAccountHandlers = ({ Model, role, nameField, label, extraFields = [] }
   const publicProfile = (doc) => {
     const profile = { id: doc.id, role, email: doc.email, contactName: doc.contactName, phone: doc.phone };
     profile[nameField] = doc[nameField];
-    extraFields.forEach((f) => { profile[f] = doc[f]; });
+    [...extraFields, 'about'].forEach((f) => { profile[f] = doc[f]; });
     return profile;
   };
 
@@ -72,7 +72,50 @@ const makeAccountHandlers = ({ Model, role, nameField, label, extraFields = [] }
     res.json({ user: publicProfile(doc) });
   };
 
-  return { signup, signin, me };
+  /** Update organisation details. Email cannot be changed here. */
+  const updateProfile = async (req, res) => {
+    const body = req.body || {};
+    const doc = await Model.findById(req.user.sub);
+    if (!doc) throw httpError(404, 'Account not found.');
+
+    if (body[nameField] !== undefined) {
+      const v = clean(body[nameField], 150);
+      if (!v) throw httpError(400, 'Organisation name cannot be empty.');
+      doc[nameField] = v;
+    }
+    if (body.contactName !== undefined) {
+      const v = clean(body.contactName, 80);
+      if (!v) throw httpError(400, 'Contact name cannot be empty.');
+      doc.contactName = v;
+    }
+    if (body.phone !== undefined) {
+      const phone = normalisePhone(body.phone);
+      if (phone && !PHONE_RE.test(phone)) throw httpError(400, 'Please enter a valid 10-digit Indian mobile number.');
+      doc.phone = phone || undefined;
+    }
+    [...extraFields, 'about'].forEach((f) => {
+      if (body[f] !== undefined) doc[f] = clean(body[f], f === 'about' ? 1000 : 200) || undefined;
+    });
+
+    await doc.save();
+    res.json({ token: issue(doc), user: publicProfile(doc) });
+  };
+
+  const changePassword = async (req, res) => {
+    const { currentPassword, newPassword } = req.body || {};
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || !currentPassword || !newPassword) {
+      throw httpError(400, 'Please enter your current and new password.');
+    }
+    if (newPassword.length < 8) throw httpError(400, 'New password must be at least 8 characters.');
+    const doc = await Model.findById(req.user.sub).select('+password');
+    if (!doc) throw httpError(404, 'Account not found.');
+    if (!(await bcrypt.compare(currentPassword, doc.password))) throw httpError(400, 'Your current password is incorrect.');
+    doc.password = await bcrypt.hash(newPassword, 12);
+    await doc.save();
+    res.json({ ok: true });
+  };
+
+  return { signup, signin, me, updateProfile, changePassword };
 };
 
 module.exports = { makeAccountHandlers };

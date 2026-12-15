@@ -49,6 +49,8 @@ app.use('/api/vendors', require('./routes/vendors'));
 app.use('/api/institutions', require('./routes/institutions'));
 app.use('/api/quotes', require('./routes/quotes'));
 app.use('/api/contact', require('./routes/contact'));
+app.use('/api/notifications', require('./routes/notifications'));
+app.use('/api/public', require('./routes/public'));
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint not found.' }));
 app.use((req, res) => res.status(404).sendFile(path.join(__dirname, 'public', '404.html')));
