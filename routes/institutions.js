@@ -1,194 +1,123 @@
 const { Router } = require('express');
-const bcrypt = require('bcryptjs');
 const Institution = require('../models/Institution');
 const Quote = require('../models/Quote');
 const auth = require('../middleware/auth');
-const { signToken } = require('../utils/tokens');
+const wrap = require('../middleware/asyncHandler');
+const { makeAccountHandlers } = require('../utils/accounts');
+const { acceptedCounts, isExpired } = require('../utils/slots');
+const { PHASES, clean, toNumber, isObjectId, httpError } = require('../utils/validate');
 
 const router = Router();
-
-router.post('/signup', async (req, res) => {
-  try {
-    const { institutionName, contactName, email, password, phone } = req.body;
-
-    if (!institutionName?.trim() || !contactName?.trim() || !email?.trim() || !password) {
-      return res.status(400).json({ error: 'Missing required fields' });
-    }
-
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({ error: 'Invalid email format' });
-    }
-
-    const exists = await Institution.findOne({ email: email.toLowerCase() });
-    if (exists) {
-      return res.status(409).json({ error: 'Institution already exists' });
-    }
-
-    const hashed = await bcrypt.hash(password, 12);
-    const institution = await Institution.create({
-      institutionName: institutionName.trim(),
-      contactName: contactName.trim(),
-      email: email.toLowerCase().trim(),
-      password: hashed,
-      phone: phone?.trim()
-    });
-
-    const token = signToken({
-      sub: institution.id,
-      role: 'institution'
-    });
-
-    res.status(201).json({
-      token,
-      institution: {
-        id: institution.id,
-        institutionName: institution.institutionName,
-        contactName: institution.contactName
-      }
-    });
-  } catch (err) {
-    console.error('Institution signup error:', err.message);
-    res.status(500).json({ error: 'Unable to sign up institution' });
-  }
+const account = makeAccountHandlers({
+  Model: Institution,
+  role: 'institution',
+  nameField: 'institutionName',
+  label: 'college',
+  extraFields: ['city', 'eventName']
 });
 
-router.post('/signin', async (req, res) => {
-  try {
-    const { email, password } = req.body;
+router.post('/signup', wrap(account.signup));
+router.post('/signin', wrap(account.signin));
+router.get('/me', auth('institution'), wrap(account.me));
 
-    if (!email?.trim() || !password) {
-      return res.status(400).json({ error: 'Email and password required' });
-    }
+const PHASE_ORDER = Object.fromEntries(PHASES.map((p, i) => [p, i]));
 
-    const institution = await Institution.findOne({ email: email.toLowerCase().trim() });
-    if (!institution) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
+const tiersWithSlots = async (institution) => {
+  const counts = await acceptedCounts([institution._id]);
+  return institution.tiers
+    .map((t) => {
+      const tier = t.toObject ? t.toObject() : t;
+      const slotsFilled = counts.get(`${institution._id}:${tier.phase}`) || 0;
+      return { ...tier, slotsFilled, isFull: slotsFilled >= tier.capacity, isExpired: isExpired(tier) };
+    })
+    .sort((a, b) => PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase]);
+};
 
-    const match = await bcrypt.compare(password, institution.password);
-    if (!match) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
+/** Create or update (replace) the tier for one phase. */
+router.post('/tiers', auth('institution'), wrap(async (req, res) => {
+  const body = req.body || {};
+  const phase = clean(body.phase, 20).toLowerCase();
+  const askingPrice = toNumber(body.askingPrice);
+  const capacity = body.capacity === undefined || body.capacity === '' ? 1 : toNumber(body.capacity);
+  const perks = clean(body.perks, 1000);
+  let expiresAt;
 
-    const token = signToken({
-      sub: institution.id,
-      role: 'institution'
-    });
-
-    res.json({
-      token,
-      institution: {
-        id: institution.id,
-        institutionName: institution.institutionName,
-        contactName: institution.contactName
-      }
-    });
-  } catch (err) {
-    console.error('Institution signin error:', err.message);
-    res.status(500).json({ error: 'Unable to sign in institution' });
+  if (!PHASES.includes(phase)) throw httpError(400, 'Please choose a tier: Platinum, Gold or Silver.');
+  if (askingPrice === null || askingPrice < 0) throw httpError(400, 'Please enter a valid asking price in rupees.');
+  if (capacity === null || !Number.isInteger(capacity) || capacity < 1 || capacity > 1000) {
+    throw httpError(400, 'Number of sponsor slots must be a whole number between 1 and 1000.');
   }
-});
+  if (body.expiresAt) {
+    expiresAt = new Date(body.expiresAt);
+    if (Number.isNaN(expiresAt.getTime())) throw httpError(400, 'Please enter a valid closing date.');
+  }
 
-router.post('/tiers', auth('institution'), async (req, res) => {
-  try {
-    const { phase, askingPrice, capacity, perks, expiresAt } = req.body;
+  const institution = await Institution.findById(req.user.sub);
+  if (!institution) throw httpError(404, 'Account not found.');
 
-    if (!phase?.trim() || askingPrice === undefined) {
-      return res.status(400).json({ error: 'Phase and asking price required' });
-    }
+  const isUpdate = institution.tiers.some((t) => t.phase === phase);
+  institution.tiers = institution.tiers.filter((t) => t.phase !== phase);
+  institution.tiers.push({ phase, askingPrice, capacity, perks: perks || undefined, expiresAt });
+  await institution.save();
 
-    const validPhases = ['gold', 'silver', 'platinum'];
-    const sanitizedPhase = phase.toLowerCase().trim();
-    if (!validPhases.includes(sanitizedPhase)) {
-      return res.status(400).json({ error: 'Invalid phase. Must be gold, silver, or platinum' });
-    }
+  res.status(isUpdate ? 200 : 201).json({ updated: isUpdate, tiers: await tiersWithSlots(institution) });
+}));
 
-    if (askingPrice < 0) {
-      return res.status(400).json({ error: 'Price must be positive' });
-    }
+router.delete('/tiers/:phase', auth('institution'), wrap(async (req, res) => {
+  const phase = clean(req.params.phase, 20).toLowerCase();
+  const institution = await Institution.findById(req.user.sub);
+  if (!institution) throw httpError(404, 'Account not found.');
 
-    if (capacity !== undefined && (capacity < 1 || capacity > 1000)) {
-      return res.status(400).json({ error: 'Capacity must be between 1 and 1000' });
-    }
+  const before = institution.tiers.length;
+  institution.tiers = institution.tiers.filter((t) => t.phase !== phase);
+  if (institution.tiers.length === before) throw httpError(404, 'That tier does not exist.');
+  await institution.save();
 
+  res.json({ tiers: await tiersWithSlots(institution) });
+}));
+
+router.get('/tiers', auth('institution'), wrap(async (req, res) => {
+  const institution = await Institution.findById(req.user.sub);
+  if (!institution) throw httpError(404, 'Account not found.');
+  res.json({ tiers: await tiersWithSlots(institution) });
+}));
+
+router.get('/quotes', auth('institution'), wrap(async (req, res) => {
+  const quotes = await Quote.find({ institution: req.user.sub })
+    .populate('vendor', 'businessName contactName email phone companyUrl industry')
+    .sort('-createdAt');
+  res.json({ quotes });
+}));
+
+router.patch('/quotes/:id/status', auth('institution'), wrap(async (req, res) => {
+  const { id } = req.params;
+  const status = clean((req.body || {}).status, 20);
+
+  if (!isObjectId(id)) throw httpError(400, 'Invalid quote reference.');
+  if (!['pending', 'accepted', 'rejected'].includes(status)) {
+    throw httpError(400, 'Status must be pending, accepted or rejected.');
+  }
+
+  const quote = await Quote.findOne({ _id: id, institution: req.user.sub });
+  if (!quote) throw httpError(404, 'Quote not found.');
+
+  if (status === 'accepted' && quote.status !== 'accepted') {
     const institution = await Institution.findById(req.user.sub);
-    if (!institution) {
-      return res.status(404).json({ error: 'Institution not found' });
-    }
-
-    const filtered = institution.tiers.filter(
-      (tier) => tier.phase !== sanitizedPhase
-    );
-
-    filtered.push({
-      phase: sanitizedPhase,
-      askingPrice: Number(askingPrice),
-      capacity: capacity ? Number(capacity) : 1,
-      perks: perks?.trim(),
-      expiresAt: expiresAt ? new Date(expiresAt) : undefined
+    const tier = institution?.tiers.find((t) => t.phase === quote.tierPhase);
+    if (!tier) throw httpError(409, 'This tier has been removed, so the quote cannot be accepted.');
+    const filled = await Quote.countDocuments({
+      institution: req.user.sub,
+      tierPhase: quote.tierPhase,
+      status: 'accepted'
     });
-
-    institution.tiers = filtered;
-    await institution.save();
-
-    res.status(201).json({ tiers: institution.tiers });
-  } catch (err) {
-    console.error('Tier creation error:', err.message);
-    res.status(500).json({ error: 'Unable to save tier' });
-  }
-});
-
-router.get('/tiers', auth('institution'), async (req, res) => {
-  try {
-    const institution = await Institution.findById(req.user.sub).select(
-      'tiers institutionName'
-    );
-    res.json({ institution });
-  } catch (err) {
-    res.status(500).json({ error: 'Unable to load tiers' });
-  }
-});
-
-router.get('/quotes', auth('institution'), async (req, res) => {
-  try {
-    const quotes = await Quote.find({ institution: req.user.sub })
-      .populate('vendor', 'businessName contactName email')
-      .sort('-createdAt');
-    res.json({ quotes });
-  } catch (err) {
-    res.status(500).json({ error: 'Unable to load quotes' });
-  }
-});
-
-router.patch('/quotes/:id/status', auth('institution'), async (req, res) => {
-  try {
-    const { status } = req.body;
-
-    const validStatuses = ['pending', 'accepted', 'rejected'];
-    if (!status || !validStatuses.includes(status)) {
-      return res.status(400).json({ error: 'Invalid status. Must be pending, accepted, or rejected' });
+    if (filled >= tier.capacity) {
+      throw httpError(409, `All ${tier.capacity} slot(s) for this tier are already filled. Increase the slots or move another sponsor back to pending first.`);
     }
-
-    const quote = await Quote.findOneAndUpdate(
-      { _id: req.params.id, institution: req.user.sub },
-      { status },
-      { new: true }
-    );
-
-    if (!quote) {
-      return res.status(404).json({ error: 'Quote not found' });
-    }
-
-    res.json({ quote });
-  } catch (err) {
-    console.error('Quote status update error:', err.message);
-    res.status(500).json({ error: 'Unable to update quote' });
   }
-});
+
+  quote.status = status;
+  await quote.save();
+  res.json({ quote });
+}));
 
 module.exports = router;

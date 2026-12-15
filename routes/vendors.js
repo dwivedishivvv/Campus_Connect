@@ -1,174 +1,120 @@
 const { Router } = require('express');
-const bcrypt = require('bcryptjs');
 const Vendor = require('../models/Vendor');
 const Institution = require('../models/Institution');
 const Quote = require('../models/Quote');
 const auth = require('../middleware/auth');
-const { signToken } = require('../utils/tokens');
+const wrap = require('../middleware/asyncHandler');
+const { makeAccountHandlers } = require('../utils/accounts');
+const { acceptedCounts, isExpired } = require('../utils/slots');
+const { PHASES, clean, toNumber, isObjectId, httpError } = require('../utils/validate');
 
 const router = Router();
-
-router.post('/signup', async (req, res) => {
-  try {
-    const { businessName, contactName, email, password, phone, companyUrl } =
-      req.body;
-
-    if (!businessName?.trim() || !contactName?.trim() || !email?.trim() || !password) {
-      return res.status(400).json({ error: 'Missing required fields' });
-    }
-
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({ error: 'Invalid email format' });
-    }
-
-    const exists = await Vendor.findOne({ email: email.toLowerCase() });
-    if (exists) {
-      return res.status(409).json({ error: 'Vendor already exists' });
-    }
-
-    const hashed = await bcrypt.hash(password, 12);
-    const vendor = await Vendor.create({
-      businessName: businessName.trim(),
-      contactName: contactName.trim(),
-      email: email.toLowerCase().trim(),
-      password: hashed,
-      phone: phone?.trim(),
-      companyUrl: companyUrl?.trim()
-    });
-
-    const token = signToken({
-      sub: vendor.id,
-      role: 'vendor'
-    });
-
-    res.status(201).json({
-      token,
-      vendor: {
-        id: vendor.id,
-        businessName: vendor.businessName,
-        contactName: vendor.contactName,
-        email: vendor.email
-      }
-    });
-  } catch (err) {
-    console.error('Vendor signup error:', err.message);
-    res.status(500).json({ error: 'Unable to sign up vendor' });
-  }
+const account = makeAccountHandlers({
+  Model: Vendor,
+  role: 'vendor',
+  nameField: 'businessName',
+  label: 'sponsor',
+  extraFields: ['companyUrl', 'industry']
 });
 
-router.post('/signin', async (req, res) => {
-  try {
-    const { email, password } = req.body;
+router.post('/signup', wrap(account.signup));
+router.post('/signin', wrap(account.signin));
+router.get('/me', auth('vendor'), wrap(account.me));
 
-    if (!email?.trim() || !password) {
-      return res.status(400).json({ error: 'Email and password required' });
-    }
+const PHASE_ORDER = Object.fromEntries(PHASES.map((p, i) => [p, i]));
 
-    const vendor = await Vendor.findOne({ email: email.toLowerCase().trim() });
-    if (!vendor) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
+/** All open sponsorship tiers (not expired), with slot usage and this vendor's latest quote. */
+router.get('/tiers', auth('vendor'), wrap(async (req, res) => {
+  const institutions = await Institution.find({ 'tiers.0': { $exists: true } })
+    .select('institutionName contactName city eventName tiers')
+    .lean();
 
-    const match = await bcrypt.compare(password, vendor.password);
-    if (!match) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
+  const counts = await acceptedCounts(institutions.map((i) => i._id));
+  const myQuotes = await Quote.find({ vendor: req.user.sub }).sort('-createdAt').lean();
+  const myLatest = new Map();
+  myQuotes.forEach((q) => {
+    const key = `${q.institution}:${q.tierPhase}`;
+    if (!myLatest.has(key)) myLatest.set(key, q.status);
+  });
 
-    const token = signToken({
-      sub: vendor.id,
-      role: 'vendor'
-    });
+  const result = institutions
+    .map((inst) => ({
+      ...inst,
+      tiers: inst.tiers
+        .filter((t) => !isExpired(t))
+        .map((t) => {
+          const key = `${inst._id}:${t.phase}`;
+          const slotsFilled = counts.get(key) || 0;
+          return { ...t, slotsFilled, isFull: slotsFilled >= t.capacity, myQuoteStatus: myLatest.get(key) || null };
+        })
+        .sort((a, b) => PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase])
+    }))
+    .filter((inst) => inst.tiers.length > 0);
 
-    res.json({
-      token,
-      vendor: {
-        id: vendor.id,
-        businessName: vendor.businessName,
-        contactName: vendor.contactName
-      }
-    });
-  } catch (err) {
-    // Simplified error handling: Pass error to the next middleware (global error handler)
-    // console.error('Vendor signin error:', err.message); // Removed
-    // res.status(500).json({ error: 'Unable to sign in vendor' }); // Removed
-    res.status(500).json({ error: 'Unable to sign in vendor', details: err.message });
+  res.json({ institutions: result });
+}));
+
+router.post('/quotes', auth('vendor'), wrap(async (req, res) => {
+  const body = req.body || {};
+  const institutionId = clean(body.institutionId, 40);
+  const tierPhase = clean(body.tierPhase, 20).toLowerCase();
+  const vendorAmount = toNumber(body.vendorAmount);
+  const notes = clean(body.notes, 1000);
+
+  if (!isObjectId(institutionId)) throw httpError(400, 'Please choose a college.');
+  if (!PHASES.includes(tierPhase)) throw httpError(400, 'Please choose a sponsorship tier.');
+  if (vendorAmount === null || vendorAmount <= 0) throw httpError(400, 'Please enter an offer amount greater than ₹0.');
+
+  const institution = await Institution.findById(institutionId);
+  if (!institution) throw httpError(404, 'College not found.');
+
+  const tier = institution.tiers.find((t) => t.phase === tierPhase);
+  if (!tier) throw httpError(400, 'This tier is no longer available.');
+  if (isExpired(tier)) throw httpError(400, 'This tier has closed and is no longer accepting offers.');
+
+  const filled = await Quote.countDocuments({ institution: institution._id, tierPhase, status: 'accepted' });
+  if (filled >= tier.capacity) throw httpError(409, 'All sponsor slots for this tier are already filled.');
+
+  const duplicate = await Quote.exists({
+    vendor: req.user.sub,
+    institution: institution._id,
+    tierPhase,
+    status: { $in: ['pending', 'accepted'] }
+  });
+  if (duplicate) {
+    throw httpError(409, 'You already have an active offer for this tier. Withdraw it first to send a new one.');
   }
-});
 
-router.get('/tiers', auth('vendor'), async (req, res) => {
-  try {
-    const institutions = await Institution.find({
-      tiers: { $exists: true, $ne: [] }
-    }).select('institutionName contactName tiers');
+  const quote = await Quote.create({
+    vendor: req.user.sub,
+    institution: institution._id,
+    tierPhase,
+    vendorAmount,
+    institutionExpectation: tier.askingPrice,
+    notes: notes || undefined
+  });
 
-    res.json({ institutions });
-  } catch (err) {
-    // Simplified error handling: Pass error to the next middleware (global error handler)
-    // res.status(500).json({ error: 'Unable to load tiers' }); // Removed
-    res.status(500).json({ error: 'Unable to load tiers', details: err.message });
-  }
-});
+  res.status(201).json({ quote });
+}));
 
-router.post('/quotes', auth('vendor'), async (req, res) => {
-  try {
-    const { institutionId, tierPhase, vendorAmount, notes } = req.body;
+router.get('/quotes', auth('vendor'), wrap(async (req, res) => {
+  const quotes = await Quote.find({ vendor: req.user.sub })
+    .populate('institution', 'institutionName contactName email phone city eventName')
+    .sort('-createdAt');
+  res.json({ quotes });
+}));
 
-    if (!institutionId || !tierPhase || vendorAmount === undefined) {
-      return res.status(400).json({ error: 'Missing required fields' });
-    }
+/** Withdraw an offer that has not been decided yet. */
+router.delete('/quotes/:id', auth('vendor'), wrap(async (req, res) => {
+  const { id } = req.params;
+  if (!isObjectId(id)) throw httpError(400, 'Invalid quote reference.');
 
-    if (vendorAmount < 0) {
-      return res.status(400).json({ error: 'Amount must be positive' });
-    }
+  const quote = await Quote.findOne({ _id: id, vendor: req.user.sub });
+  if (!quote) throw httpError(404, 'Quote not found.');
+  if (quote.status !== 'pending') throw httpError(409, 'Only pending offers can be withdrawn.');
 
-    const institution = await Institution.findById(institutionId);
-    if (!institution) {
-      return res.status(404).json({ error: 'Institution not found' });
-    }
-
-    const tier = institution.tiers.find(
-      (item) => item.phase === tierPhase.toLowerCase()
-    );
-
-    if (!tier) {
-      return res.status(400).json({ error: 'Tier unavailable' });
-    }
-
-    const quote = await Quote.create({
-      vendor: req.user.sub,
-      institution: institution.id,
-      tierPhase: tier.phase,
-      vendorAmount: Number(vendorAmount),
-      institutionExpectation: tier.askingPrice,
-      notes: notes?.trim() || ''
-    });
-
-    res.status(201).json({ quote });
-  } catch (err) {
-    // Simplified error handling: Pass error to the next middleware (global error handler)
-    // console.error('Quote submission error:', err.message); // Removed
-    // res.status(500).json({ error: 'Unable to submit quote' }); // Removed
-    res.status(500).json({ error: 'Unable to submit quote', details: err.message });
-  }
-});
-
-router.get('/quotes', auth('vendor'), async (req, res) => {
-  try {
-    const quotes = await Quote.find({ vendor: req.user.sub })
-      .populate('institution', 'institutionName contactName email')
-      .sort('-createdAt');
-
-    res.json({ quotes });
-  } catch (err) {
-    // Simplified error handling: Pass error to the next middleware (global error handler)
-    // res.status(500).json({ error: 'Unable to load quotes' }); // Removed
-    res.status(500).json({ error: 'Unable to load quotes', details: err.message });
-  }
-});
+  await quote.deleteOne();
+  res.json({ ok: true });
+}));
 
 module.exports = router;

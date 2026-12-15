@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%234f46e5%22/%3E%3Ctext x=%2216%22 y=%2221%22 font-family=%22Arial%22 font-weight=%22700%22 font-size=%2213%22 fill=%22white%22 text-anchor=%22middle%22%3ECC%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <title>Sponsor dashboard — CampusConnect</title>
+  <meta name="robots" content="noindex">
+</head>
+<body>
+  <div id="site-header"></div>
+  <main id="main">
+    <!-- ============ DASHBOARD HEADER ============ -->
+    <section class="dash-head">
+      <div class="container">
+        <div class="dash-head-top">
+          <div>
+            <p class="eyebrow" style="margin-bottom:.35rem">Sponsor dashboard</p>
+            <h1 id="dash-title">Welcome</h1>
+            <p id="dash-meta" class="meta-row"></p>
+          </div>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Dashboard sections">
+          <button class="tab" role="tab" id="tab-browse" aria-controls="panel-browse" aria-selected="true" data-tab="browse">Browse opportunities <span class="count" data-count="opps">0</span></button>
+          <button class="tab" role="tab" id="tab-offers" aria-controls="panel-offers" aria-selected="false" data-tab="offers">My offers <span class="count" data-count="offers">0</span></button>
+        </div>
+      </div>
+    </section>
+
+    <div class="dash-body">
+      <div class="container">
+        <div class="alert alert-success" id="welcome" hidden style="margin-bottom:1.5rem">
+          <div><strong>Your sponsor account is ready.</strong> Browse the colleges below and send your first offer.</div>
+        </div>
+
+        <!-- ============ KPIs ============ -->
+        <div class="kpis" aria-label="Key numbers">
+          <div class="kpi"><div class="kpi-label">Confirmed sponsorships</div><div class="kpi-value" data-kpi="accepted">0</div><div class="kpi-sub" data-kpi="acceptedValue">Worth ₹0</div></div>
+          <div class="kpi"><div class="kpi-label">Offers awaiting decision</div><div class="kpi-value" data-kpi="pending">0</div><div class="kpi-sub" data-kpi="pendingValue">Worth ₹0</div></div>
+          <div class="kpi"><div class="kpi-label">Total offers sent</div><div class="kpi-value" data-kpi="total">0</div><div class="kpi-sub">All time</div></div>
+          <div class="kpi"><div class="kpi-label">Open opportunities</div><div class="kpi-value" data-kpi="opps">0</div><div class="kpi-sub">Tiers with free slots</div></div>
+        </div>
+
+        <!-- ============ BROWSE ============ -->
+        <section class="tab-panel" id="panel-browse" role="tabpanel" aria-labelledby="tab-browse">
+          <div class="toolbar">
+            <label class="sr-only" for="opp-search">Search colleges</label>
+            <input class="input search" id="opp-search" type="search" placeholder="Search by college, event or city…">
+            <div class="filter-chips" role="group" aria-label="Filter by tier">
+              <button type="button" class="chip" data-tier-filter="all" aria-pressed="true">All tiers</button>
+              <button type="button" class="chip" data-tier-filter="platinum" aria-pressed="false">Platinum</button>
+              <button type="button" class="chip" data-tier-filter="gold" aria-pressed="false">Gold</button>
+              <button type="button" class="chip" data-tier-filter="silver" aria-pressed="false">Silver</button>
+            </div>
+            <label class="sr-only" for="opp-sort">Sort by</label>
+            <select class="select" id="opp-sort" style="min-width:200px">
+              <option value="name">Sort: College name (A–Z)</option>
+              <option value="price-asc">Sort: Lowest asking price</option>
+              <option value="price-desc">Sort: Highest asking price</option>
+            </select>
+          </div>
+          <div id="opportunities"><div class="skeleton" style="height:280px"></div></div>
+        </section>
+
+        <!-- ============ MY OFFERS ============ -->
+        <section class="tab-panel" id="panel-offers" role="tabpanel" aria-labelledby="tab-offers" hidden>
+          <div class="toolbar">
+            <div class="filter-chips" role="group" aria-label="Filter by status">
+              <button type="button" class="chip" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="chip" data-filter="pending" aria-pressed="false">Awaiting decision</button>
+              <button type="button" class="chip" data-filter="accepted" aria-pressed="false">Accepted</button>
+              <button type="button" class="chip" data-filter="rejected" aria-pressed="false">Declined</button>
+            </div>
+          </div>
+          <div id="offers-table"><div class="skeleton" style="height:240px"></div></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============ MAKE OFFER MODAL ============ -->
+  <dialog class="modal" id="offer-modal" aria-labelledby="offer-title">
+    <form id="offer-form" novalidate>
+      <div class="modal-head">
+        <div><h2 id="offer-title">Make an offer</h2><p id="offer-sub"></p></div>
+        <button type="button" class="icon-btn" data-close aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <dl class="summary-box" id="offer-summary"></dl>
+        <div class="alert" id="offer-alert" role="alert" hidden></div>
+        <div class="form">
+          <div class="field">
+            <label for="o-amount">Your offer amount<span class="req">*</span></label>
+            <div class="input-group"><span class="addon">₹</span><input class="input" id="o-amount" name="vendorAmount" type="number" inputmode="numeric" min="1" step="1000" required></div>
+            <p class="hint" id="o-amount-hint"></p>
+          </div>
+          <div class="field">
+            <label for="o-notes">Message to the college<span class="optional">(optional)</span></label>
+            <textarea class="textarea" id="o-notes" name="notes" rows="3" maxlength="1000" placeholder="e.g. We'd love a stall near the entrance. Happy to provide free coffee for volunteers."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="offer-submit">Send offer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="site-footer"></div>
+  <script src="js/common.js"></script>
+  <script src="js/sponsor-dashboard.js"></script>
+</body>
+</html>

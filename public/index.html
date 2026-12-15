@@ -1,88 +1,191 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CampusConnect - Connect Colleges with Sponsors</title>
-    <link
-      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="style.css" />
-  </head>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%234f46e5%22/%3E%3Ctext x=%2216%22 y=%2221%22 font-family=%22Arial%22 font-weight=%22700%22 font-size=%2213%22 fill=%22white%22 text-anchor=%22middle%22%3ECC%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <title>CampusConnect — Sponsorships for College Events in India</title>
+  <meta name="description" content="CampusConnect connects Indian colleges with brands. Colleges publish sponsorship tiers for their fests and events; sponsors send offers and close deals in one place.">
+</head>
+<body>
+  <div id="site-header"></div>
 
-  <body>
-    <header>
-      <nav class="navbar">
-        <div class="logo">CampusConnect</div>
-        <ul class="nav-links">
-          <li><a href="index.html" class="active">Home</a></li>
-          <li><a href="about.html">About</a></li>
-          <li><a href="features.html">Features</a></li>
-          <li><a href="contact.html">Contact</a></li>
-          <li><a href="vendor-portal.html">Vendors</a></li>
-          <li><a href="institution-portal.html">Institutions</a></li>
-          <li data-nav-signin><a href="signin.html">Sign In</a></li>
-          <li data-nav-signup><a href="signup.html" class="signup-btn">Sign Up</a></li>
-        </ul>
-      </nav>
-    </header>
-
-    <main>
-      <!-- HERO SECTION -->
-      <section class="hero">
-        <div class="hero-content">
-          <h1>Bridging Students and Sponsors</h1>
-          <p>
-            Connect your college events with the right sponsors, seamlessly and
-            efficiently.
-          </p>
-          <a href="#" id="access-platform-btn" class="cta-button"
-            >Access platform</a
-          >
-          <div style="margin-top: 1rem">
-            <a
-              href="#"
-              id="watch-demo-btn"
-              style="
-                color: white;
-                text-decoration: underline;
-                font-weight: 500;
-                transition: color 0.3s ease;
-              "
-              >Watch Demo</a
-            >
+  <main id="main">
+    <!-- ============ HERO ============ -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="hero-badge"><i></i> Sponsorship marketplace for Indian colleges</span>
+          <h1>Fund your college fest. <span class="accent">Reach the right brands.</span></h1>
+          <p class="hero-lead">CampusConnect lets colleges publish clear Platinum, Gold and Silver sponsorship packages, and lets brands send offers directly. No cold calls, no lost emails: every offer is tracked from proposal to decision.</p>
+          <div class="hero-actions">
+            <a class="btn btn-light btn-lg" href="signup.html?role=college">Register your college</a>
+            <a class="btn btn-outline-light btn-lg" href="signup.html?role=sponsor">I'm a sponsor</a>
           </div>
         </div>
-      </section>
 
-      <!-- TESTIMONIALS SECTION -->
-      <section class="testimonials">
-        <h2>What Our Users Say</h2>
-        <div class="feature-cards" id="testimonials-container">
-          <!-- Dynamic content will be inserted here by index.js -->
-          <p>Loading testimonials...</p>
+        <div class="hero-panel" aria-hidden="true">
+          <div class="hero-panel-head">
+            <strong>Incoming offers</strong>
+            <span class="status status-pending">3 new</span>
+          </div>
+          <div class="hero-row">
+            <div><b>Brew &amp; Co. Cafe</b><small>Gold tier · TechNova 2027</small></div>
+            <div style="text-align:right"><b>₹1,50,000</b><br><span class="status status-accepted">Accepted</span></div>
+          </div>
+          <div class="hero-row">
+            <div><b>Zenith Mobiles</b><small>Platinum tier · TechNova 2027</small></div>
+            <div style="text-align:right"><b>₹2,80,000</b><br><span class="status status-pending">Awaiting decision</span></div>
+          </div>
+          <div class="hero-row">
+            <div><b>PrintPro Studio</b><small>Silver tier · TechNova 2027</small></div>
+            <div style="text-align:right"><b>₹45,000</b><br><span class="status status-pending">Awaiting decision</span></div>
+          </div>
         </div>
-      </section>
-
-      <!-- CORE BENEFITS SECTION -->
-      <section class="features">
-        <h2>Core Benefits</h2>
-        <div class="feature-cards" id="core-benefits-container">
-          <!-- Dynamic content will be inserted here by index.js -->
-          <p>Loading core benefits...</p>
-        </div>
-      </section>
-    </main>
-
-    <footer>
-      <div class="footer-content">
-        <p>&copy; 2025 CampusConnect. All rights reserved.</p>
       </div>
-    </footer>
+    </section>
 
-    <!-- Correct JavaScript include -->
-    <script src="index.js"></script>
-    <script src="nav.js"></script>
-  </body>
+    <!-- ============ LIVE NUMBERS ============ -->
+    <section class="stats-band" aria-label="Platform numbers">
+      <div class="container">
+        <div class="stat-item"><b data-stat="colleges">—</b><span>Colleges registered</span></div>
+        <div class="stat-item"><b data-stat="sponsors">—</b><span>Sponsors registered</span></div>
+        <div class="stat-item"><b data-stat="deals">—</b><span>Sponsorships closed</span></div>
+        <div class="stat-item"><b>3</b><span>Clear sponsorship tiers</span></div>
+      </div>
+    </section>
+
+    <!-- ============ HOW IT WORKS ============ -->
+    <section class="section section--white">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">How it works</span>
+          <h2>From listing to signed sponsor in four steps</h2>
+          <p>A simple, transparent process for both sides.</p>
+        </div>
+        <div class="grid grid-4 steps">
+          <div class="step"><div class="step-num">1</div><h3>College lists tiers</h3><p>Publish Platinum, Gold and Silver packages with price, perks, number of sponsor slots and a closing date.</p></div>
+          <div class="step"><div class="step-num">2</div><h3>Sponsors browse</h3><p>Brands search open opportunities by college, city or tier and compare what each package offers.</p></div>
+          <div class="step"><div class="step-num">3</div><h3>Sponsor sends an offer</h3><p>The sponsor proposes an amount with a note. The college sees it instantly next to its asking price.</p></div>
+          <div class="step"><div class="step-num">4</div><h3>College decides</h3><p>Accept or decline in one click. Slots fill automatically, and both sides see the status in real time.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FOR WHOM ============ -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Built for both sides</span>
+          <h2>One platform, two dashboards</h2>
+        </div>
+        <div class="grid grid-2">
+          <div class="card audience-card">
+            <div class="icon-tile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1M9 13h1m4 0h1M9 17h1m4 0h1"/></svg></div>
+            <span class="tag">For colleges</span>
+            <h3 style="font-size:1.4rem">Raise funds without the chase</h3>
+            <ul class="check-list">
+              <li>Publish sponsorship tiers for your fest in minutes</li>
+              <li>See every offer with the sponsor's contact details</li>
+              <li>Compare each offer against your asking price</li>
+              <li>Sponsor slots are tracked, so you never oversell a tier</li>
+            </ul>
+            <a class="btn btn-primary" href="signup.html?role=college">Register your college</a>
+          </div>
+          <div class="card audience-card">
+            <div class="icon-tile"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg></div>
+            <span class="tag">For sponsors &amp; brands</span>
+            <h3 style="font-size:1.4rem">Reach students where they are</h3>
+            <ul class="check-list">
+              <li>Discover open sponsorship opportunities across colleges</li>
+              <li>Filter by tier, city or college name</li>
+              <li>Send offers that fit your budget, with a note</li>
+              <li>Track every offer and its status from one dashboard</li>
+            </ul>
+            <a class="btn btn-primary" href="signup.html?role=sponsor">Become a sponsor</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TIERS ============ -->
+    <section class="section section--white">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Sponsorship tiers</span>
+          <h2>Three tiers everyone understands</h2>
+          <p>Each college sets its own price and perks. A typical setup looks like this.</p>
+        </div>
+        <div class="grid grid-3">
+          <div class="tier-card is-platinum tier-explainer">
+            <div><span class="tier-badge tier-platinum">Platinum</span><h3>Title sponsor</h3>
+            <p class="muted small mb-0">The headline partner of the event. Usually 1 slot.</p>
+            <ul><li>"Event presented by" naming</li><li>Logo on main stage &amp; all media</li><li>Speaking or keynote slot</li></ul></div>
+          </div>
+          <div class="tier-card is-gold tier-explainer">
+            <div><span class="tier-badge tier-gold">Gold</span><h3>Premium partner</h3>
+            <p class="muted small mb-0">Strong visibility for a few select brands.</p>
+            <ul><li>Logo on banners &amp; T-shirts</li><li>Stall space at the venue</li><li>Social media posts</li></ul></div>
+          </div>
+          <div class="tier-card is-silver tier-explainer">
+            <div><span class="tier-badge tier-silver">Silver</span><h3>Supporting partner</h3>
+            <p class="muted small mb-0">Affordable entry point for local businesses.</p>
+            <ul><li>Logo on website &amp; brochure</li><li>Mention during the event</li><li>Listing in thank-you posts</li></ul></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FAQ ============ -->
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">FAQs</span>
+          <h2>Frequently asked questions</h2>
+        </div>
+        <div class="faq">
+          <details><summary>Is CampusConnect free to use?</summary><p>Yes. Creating an account, publishing tiers and sending offers are free.</p></details>
+          <details><summary>Who can register as a college?</summary><p>Any college, university, department or student committee organising an event can register. Use an official email address so sponsors can trust your listing.</p></details>
+          <details><summary>Can a sponsor offer less than the asking price?</summary><p>Yes. Sponsors can propose any amount. The college sees the offer next to its asking price and decides whether to accept.</p></details>
+          <details><summary>What happens when all slots in a tier are filled?</summary><p>The tier is marked "Fully booked" and stops accepting new offers. The college can add more slots at any time.</p></details>
+          <details><summary>How are payments handled?</summary><p>Once an offer is accepted, both sides can see each other's contact details and complete the agreement and payment directly. In-platform payments are planned for a future release.</p></details>
+          <details><summary>Can I withdraw an offer?</summary><p>Yes. Sponsors can withdraw any offer that is still awaiting a decision.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CTA ============ -->
+    <section class="section section--white">
+      <div class="container">
+        <div class="cta-band">
+          <div>
+            <h2>Ready to get started?</h2>
+            <p>Create a free account in under two minutes.</p>
+          </div>
+          <div class="hero-actions">
+            <a class="btn btn-light btn-lg" href="signup.html">Create free account</a>
+            <a class="btn btn-outline-light btn-lg" href="contact.html">Talk to us</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="js/common.js"></script>
+  <script>
+    // Live platform numbers
+    CC.api('/api/quotes/stats', { auth: false })
+      .then((s) => {
+        document.querySelectorAll('[data-stat]').forEach((el) => {
+          el.textContent = Number(s[el.dataset.stat] || 0).toLocaleString('en-IN');
+        });
+      })
+      .catch(() => {});
+  </script>
+</body>
 </html>
