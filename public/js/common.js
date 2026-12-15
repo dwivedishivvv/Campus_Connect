@@ -152,12 +152,86 @@
   /** Redirect to sign-in unless logged in with `role`. Returns the session. */
   const requireRole = (role) => {
     const s = session.get();
-    if (!s || s.role !== role) {
+    if (s && s.role !== role && ROLE[s.role]) {
+      // Signed in, but as the other kind of account: send them to their own dashboard.
+      window.location.replace(`${ROLE[s.role].dashboard}?denied=${role === 'vendor' ? 'sponsor' : 'college'}`);
+      return null;
+    }
+    if (!s) {
       const r = role === 'vendor' ? 'sponsor' : 'college';
       window.location.replace(`signin.html?role=${r}&next=${encodeURIComponent(location.pathname.slice(1))}`);
       return null;
     }
     return s;
+  };
+
+  /* ---------- Role choice (College / Sponsor) ----------
+     Remembered in localStorage so the welcome popup is shown once, and so
+     sign-in/sign-up open on the right role even after a refresh. This is a
+     UI preference only: access is always enforced by the server per token. */
+  const ROLE_CHOICE_KEY = 'cc_role_choice';
+  const roleChoice = {
+    get() { return localStorage.getItem(ROLE_CHOICE_KEY); },
+    set(v) { if (['college', 'sponsor', 'browse'].includes(v)) localStorage.setItem(ROLE_CHOICE_KEY, v); }
+  };
+
+  const GATE_ICONS = {
+    college: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3.3 2.2 8.7 2.2 12 0v-5"/><path d="M22 10v6"/>',
+    sponsor: '<path d="m11 17 2 2a1.4 1.4 0 0 0 2-2"/><path d="m14 14 2.5 2.5a1.4 1.4 0 0 0 2-2l-3.9-3.9a2 2 0 0 0-2.8 0l-.9.9a1.4 1.4 0 0 1-2-2l2.8-2.8a4.2 4.2 0 0 1 5.5-.4l.5.3A4 4 0 0 0 20 7h2v8"/><path d="M2 7h2a4 4 0 0 0 2.3-.7L8 5"/><path d="m21 15-1.5 1.5M2 6v9h2l4.7 4.6a1.4 1.4 0 0 0 2-2"/>'
+  };
+
+  /** Show the "College or Sponsor?" welcome dialog. */
+  const openRoleGate = ({ current } = {}) => {
+    if (document.querySelector('dialog.role-gate')) return;
+    const card = (r, title, text, points) => `
+      <article class="role-card ${current === r ? 'is-current' : ''}" data-gate-role="${r}">
+        <span class="role-card-icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GATE_ICONS[r]}</svg></span>
+        <h3 id="gate-${r}-title">${title}</h3>
+        <p>${text}</p>
+        <ul class="role-points">${points.map((p) => `<li>${p}</li>`).join('')}</ul>
+        <a class="btn btn-primary btn-block" href="signup.html?role=${r}" data-gate-go="${r}" aria-describedby="gate-${r}-title">Continue as ${title}</a>
+        <a class="role-signin" href="signin.html?role=${r}" data-gate-go="${r}">I already have a ${title.toLowerCase()} account</a>
+      </article>`;
+
+    const dlg = document.createElement('dialog');
+    dlg.className = 'modal role-gate';
+    dlg.setAttribute('aria-labelledby', 'gate-title');
+    dlg.setAttribute('aria-describedby', 'gate-sub');
+    dlg.innerHTML = `
+      <button type="button" class="icon-btn role-gate-close" data-gate-skip aria-label="Close and browse the site">${icon('x', 20)}</button>
+      <div class="role-gate-head">
+        <img src="/img/logo.svg" alt="" width="52" height="52">
+        <h2 id="gate-title">Welcome to CampusConnect!</h2>
+        <p id="gate-sub">How would you like to continue?</p>
+      </div>
+      <div class="role-cards">
+        ${card('college', 'College', 'Manage your events, publish sponsorship packages and connect with potential sponsors.',
+          ['Publish Platinum, Gold &amp; Silver tiers', 'Compare and accept sponsor offers', 'Track slots and funds raised'])}
+        ${card('sponsor', 'Sponsor', 'Discover college events, explore sponsorship opportunities and promote your brand.',
+          ['Browse fests across India', 'Filter by city, tier and budget', 'Send offers and track replies'])}
+      </div>
+      <div class="role-gate-foot">
+        <span>Just looking around?</span>
+        <a href="explore.html" data-gate-go="browse">Explore opportunities without signing in →</a>
+      </div>`;
+    document.body.append(dlg);
+
+    const close = () => { dlg.close(); dlg.remove(); };
+    dlg.addEventListener('click', (e) => {
+      const go = e.target.closest('[data-gate-go]');
+      if (go) { roleChoice.set(go.dataset.gateGo); return; } // link navigates normally
+      if (e.target.closest('[data-gate-skip]') || e.target === dlg) {
+        if (!roleChoice.get()) roleChoice.set('browse');
+        close();
+        return;
+      }
+      // Clicking anywhere on a card picks that role.
+      const c = e.target.closest('[data-gate-role]');
+      if (c && !e.target.closest('a')) c.querySelector('.btn').click();
+    });
+    dlg.addEventListener('cancel', () => { if (!roleChoice.get()) roleChoice.set('browse'); setTimeout(() => dlg.remove(), 0); });
+    dlg.showModal();
+    dlg.querySelector(current ? `[data-gate-role="${current}"] .btn` : '.role-card .btn').focus();
   };
 
   /* ---------- Toasts ---------- */
@@ -352,8 +426,12 @@
             '<li><button type="button" class="danger" data-signout>' + icon('logout', 17) + ' Sign out</button></li>' +
           '</ul></div>' +
         '</div>'
-      : '<a class="btn btn-ghost btn-sm" href="signin.html">Sign in</a>' +
-        '<a class="btn btn-primary btn-sm" href="signup.html">Get started</a>';
+      : (() => {
+          const r = roleChoice.get();
+          const q = r === 'college' || r === 'sponsor' ? '?role=' + r : '';
+          return '<a class="btn btn-ghost btn-sm" href="signin.html' + q + '">Sign in</a>' +
+            '<a class="btn btn-primary btn-sm" href="signup.html' + q + '">Get started</a>';
+        })();
 
     mount.outerHTML =
       '<a class="skip-link" href="#main">Skip to content</a>' +
@@ -455,7 +533,21 @@
       </footer>`;
   };
 
+  const page = location.pathname.split('/').pop() || 'index.html';
+  const current = session.get();
+  const cameFromSite = (() => { try { return new URL(document.referrer).origin === location.origin; } catch { return false; } })();
+  if (current && ROLE[current.role] && page === 'index.html' && !cameFromSite) {
+    // Fresh visit (typed URL, bookmark, external link): skip the marketing page.
+    window.location.replace(ROLE[current.role].dashboard);
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    if (!session.get() && document.body.hasAttribute('data-role-gate') && !roleChoice.get()) openRoleGate();
+    const denied = new URLSearchParams(location.search).get('denied');
+    if (denied && session.get()) {
+      history.replaceState(null, '', location.pathname + location.hash);
+      setTimeout(() => toast(`That page is only for ${denied === 'sponsor' ? 'sponsor' : 'college'} accounts. You're signed in as a ${ROLE[session.get().role].label.toLowerCase()}, so we brought you to your dashboard.`, 'info'), 300);
+    }
     renderHeader();
     renderFooter();
     reveal();
@@ -463,6 +555,6 @@
 
   window.CC = {
     esc, money, date, relative, cap, initials, icon, TIERS, tierBadge, STATUS, statusBadge,
-    session, ROLE, signOut, api, requireRole, toast, confirmDialog, setBusy, showAlert, formData, brand, reveal, countUp
+    session, ROLE, signOut, api, requireRole, toast, confirmDialog, setBusy, showAlert, formData, brand, reveal, countUp, roleChoice, openRoleGate
   };
 })();

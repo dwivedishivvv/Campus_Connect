@@ -8,7 +8,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const signinForm = document.getElementById('signin-form');
   const signupForm = document.getElementById('signup-form');
   const form = signinForm || signupForm;
-  let role = params.get('role') === 'sponsor' ? 'sponsor' : 'college';
+  // Role comes from the URL first (survives refresh), then the role picked in the welcome popup.
+  const urlRole = params.get('role');
+  const savedRole = CC.roleChoice.get();
+  let role = urlRole === 'sponsor' || urlRole === 'college' ? urlRole : savedRole === 'sponsor' ? 'sponsor' : 'college';
 
   const API = { college: '/api/institutions', sponsor: '/api/vendors' };
   const DASHBOARD = { college: 'college-dashboard.html', sponsor: 'sponsor-dashboard.html' };
@@ -45,6 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const url = new URL(location.href);
     url.searchParams.set('role', role);
     history.replaceState(null, '', url);
+    CC.roleChoice.set(role);
     CC.showAlert(alertBox, '');
     clearErrors();
   };
@@ -144,10 +148,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const safeNext = next && /^[a-z0-9-]+\.html$/.test(next) && next === DASHBOARD[role] ? next : DASHBOARD[role];
       window.location.href = signupForm ? `${safeNext}?welcome=1` : safeNext;
     } catch (err) {
-      CC.showAlert(alertBox, err.message);
+      const other = role === 'college' ? 'sponsor' : 'college';
+      const hint = signinForm && /incorrect email or password/i.test(err.message)
+        ? ` If you registered as a ${other}, switch to ${other === 'college' ? 'College' : 'Sponsor'} above.`
+        : '';
+      CC.showAlert(alertBox, err.message + hint);
       CC.setBusy(btn, false);
     }
   });
+
+  // "Change role" reopens the welcome popup, with the current role highlighted.
+  document.querySelectorAll('[data-change-role]').forEach((b) => b.addEventListener('click', () => CC.openRoleGate({ current: role })));
 
   applyRole(role);
 });
